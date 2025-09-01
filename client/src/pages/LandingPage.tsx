@@ -65,29 +65,21 @@ export default function LandingPage() {
               <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto" data-testid="text-hero-subtitle">
                 {t("hero.subtitle")}
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <div className="flex justify-center">
                 <Link href="/plans">
                   <Button size="lg" className="text-lg" data-testid="button-hero-cta">
                     {t("hero.cta")}
                     <ArrowRight className="ml-2 h-5 w-5" />
                   </Button>
                 </Link>
-                <Button 
-                  variant="outline" 
-                  size="lg" 
-                  className="text-lg"
-                  data-testid="button-hero-demo"
-                >
-                  {t("hero.demo")}
-                </Button>
               </div>
             </div>
             
             {/* Hero Image */}
             <div className="mt-16 max-w-5xl mx-auto">
               <img 
-                src="https://images.unsplash.com/photo-1556075798-4825dfaaf498?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1200&h=600" 
-                alt="Dashboard de gestão de transportes" 
+                src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80" 
+                alt="Frota de veículos de transporte e mudanças" 
                 className="rounded-xl shadow-2xl w-full h-auto border border-border"
                 data-testid="img-hero"
               />

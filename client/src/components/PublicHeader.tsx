@@ -1,5 +1,6 @@
 import { useTheme } from "@/components/ThemeProvider";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Moon, Sun } from "lucide-react";
@@ -8,6 +9,7 @@ import { Link } from "wouter";
 export default function PublicHeader() {
   const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
+  const { user, isAuthenticated } = useAuth();
 
   return (
     <header className="border-b border-border bg-background sticky top-0 z-50">
@@ -60,9 +62,9 @@ export default function PublicHeader() {
               {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </Button>
             
-            <Link href="/admin">
+            <Link href={isAuthenticated ? "/admin/dashboard" : "/login"}>
               <Button data-testid="button-login">
-                {t("nav.login")}
+                {isAuthenticated ? "Dashboard" : t("nav.login")}
               </Button>
             </Link>
           </div>

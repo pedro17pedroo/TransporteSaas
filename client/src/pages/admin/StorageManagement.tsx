@@ -13,7 +13,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Archive, 
   Plus, 
@@ -28,6 +28,7 @@ import {
 import { insertStorageBoxSchema } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { initializeStorageBoxes } from "@/lib/mockData";
 
 const boxFormSchema = insertStorageBoxSchema.extend({
   monthlyPrice: z.string().min(1, "Preço é obrigatório"),
@@ -40,6 +41,11 @@ export default function StorageManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Initialize storage boxes data
+  useEffect(() => {
+    initializeStorageBoxes();
+  }, []);
+
   const { data: boxes = [], isLoading: boxesLoading } = useQuery({
     queryKey: ["/api/storage-boxes"],
   });
@@ -47,6 +53,10 @@ export default function StorageManagement() {
   const { data: clients = [], isLoading: clientsLoading } = useQuery({
     queryKey: ["/api/clients"],
   });
+
+  // Type assertions for better TypeScript support
+  const typedBoxes = boxes as any[];
+  const typedClients = clients as any[];
 
   const addBoxMutation = useMutation({
     mutationFn: async (data: z.infer<typeof boxFormSchema>) => {
@@ -98,7 +108,7 @@ export default function StorageManagement() {
   };
 
   const extendStorage = (boxId: string) => {
-    const currentBox = boxes.find((box: any) => box.id === boxId);
+    const currentBox = typedBoxes.find((box: any) => box.id === boxId);
     if (!currentBox) return;
 
     const newExpirationDate = new Date();
@@ -135,9 +145,9 @@ export default function StorageManagement() {
     });
   };
 
-  const filteredBoxes = boxes.filter((box: any) =>
+  const filteredBoxes = typedBoxes.filter((box: any) =>
     box.number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (box.clientId && clients.find((c: any) => c.id === box.clientId)?.name.toLowerCase().includes(searchTerm.toLowerCase()))
+    (box.clientId && typedClients.find((c: any) => c.id === box.clientId)?.name.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const getStatusColor = (status: string) => {
@@ -171,7 +181,7 @@ export default function StorageManagement() {
     const threeDaysFromNow = new Date();
     threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
     
-    return boxes.filter((box: any) => 
+    return typedBoxes.filter((box: any) => 
       box.status === "occupied" && 
       box.expirationDate && 
       new Date(box.expirationDate) <= threeDaysFromNow
@@ -179,9 +189,9 @@ export default function StorageManagement() {
   };
 
   const expiringBoxes = getExpiringBoxes();
-  const occupiedBoxes = boxes.filter((box: any) => box.status === "occupied").length;
-  const availableBoxes = boxes.filter((box: any) => box.status === "available").length;
-  const totalRevenue = boxes
+  const occupiedBoxes = typedBoxes.filter((box: any) => box.status === "occupied").length;
+  const availableBoxes = typedBoxes.filter((box: any) => box.status === "available").length;
+  const totalRevenue = typedBoxes
     .filter((box: any) => box.status === "occupied")
     .reduce((sum: number, box: any) => sum + parseFloat(box.monthlyPrice || "0"), 0);
 
@@ -229,7 +239,7 @@ export default function StorageManagement() {
                         <FormItem>
                           <FormLabel>Tamanho</FormLabel>
                           <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ""}>
                               <SelectTrigger data-testid="select-box-size">
                                 <SelectValue />
                               </SelectTrigger>
@@ -276,7 +286,7 @@ export default function StorageManagement() {
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="">Nenhum cliente</SelectItem>
-                                {clients.map((client: any) => (
+                                {typedClients.map((client: any) => (
                                   <SelectItem key={client.id} value={client.id}>
                                     {client.name}
                                   </SelectItem>
@@ -339,7 +349,7 @@ export default function StorageManagement() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-muted-foreground text-sm">Total de Boxes</p>
-                    <p className="text-2xl font-bold text-card-foreground">{boxes.length}</p>
+                    <p className="text-2xl font-bold text-card-foreground">{typedBoxes.length}</p>
                   </div>
                   <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
                     <Archive className="w-6 h-6 text-primary" />
@@ -435,7 +445,7 @@ export default function StorageManagement() {
                   </TableHeader>
                   <TableBody>
                     {filteredBoxes.map((box: any) => {
-                      const client = clients.find((c: any) => c.id === box.clientId);
+                      const client = typedClients.find((c: any) => c.id === box.clientId);
                       const isExpiringSoon = box.expirationDate && 
                         new Date(box.expirationDate) <= new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
                       
@@ -480,7 +490,7 @@ export default function StorageManagement() {
                                     <SelectValue placeholder="Atribuir" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {clients.map((client: any) => (
+                                    {typedClients.map((client: any) => (
                                       <SelectItem key={client.id} value={client.id}>
                                         {client.name}
                                       </SelectItem>

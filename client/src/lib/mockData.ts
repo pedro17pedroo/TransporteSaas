@@ -145,6 +145,96 @@ export const mockStorageBoxes = [
     expirationDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000), // 10 days from now
     createdAt: new Date(),
   },
+  {
+    id: "4",
+    number: "A-003",
+    clientId: "3",
+    status: "occupied",
+    size: "large",
+    monthlyPrice: "120.00",
+    expirationDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000), // 15 days from now
+    createdAt: new Date(),
+  },
+  {
+    id: "5",
+    number: "A-004",
+    clientId: null,
+    status: "available",
+    size: "small",
+    monthlyPrice: "65.00",
+    expirationDate: null,
+    createdAt: new Date(),
+  },
+  {
+    id: "6",
+    number: "B-002",
+    clientId: null,
+    status: "maintenance",
+    size: "medium",
+    monthlyPrice: "85.00",
+    expirationDate: null,
+    createdAt: new Date(),
+  },
+  {
+    id: "7",
+    number: "B-003",
+    clientId: "1",
+    status: "occupied",
+    size: "small",
+    monthlyPrice: "65.00",
+    expirationDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+    createdAt: new Date(),
+  },
+  {
+    id: "8",
+    number: "C-001",
+    clientId: null,
+    status: "available",
+    size: "large",
+    monthlyPrice: "120.00",
+    expirationDate: null,
+    createdAt: new Date(),
+  },
+  {
+    id: "9",
+    number: "C-002",
+    clientId: "2",
+    status: "occupied",
+    size: "medium",
+    monthlyPrice: "85.00",
+    expirationDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000), // 5 days from now
+    createdAt: new Date(),
+  },
+  {
+    id: "10",
+    number: "C-003",
+    clientId: null,
+    status: "maintenance",
+    size: "large",
+    monthlyPrice: "120.00",
+    expirationDate: null,
+    createdAt: new Date(),
+  },
+  {
+    id: "11",
+    number: "D-001",
+    clientId: "3",
+    status: "occupied",
+    size: "small",
+    monthlyPrice: "65.00",
+    expirationDate: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000), // 20 days from now
+    createdAt: new Date(),
+  },
+  {
+    id: "12",
+    number: "D-002",
+    clientId: null,
+    status: "available",
+    size: "medium",
+    monthlyPrice: "85.00",
+    expirationDate: null,
+    createdAt: new Date(),
+  },
 ];
 
 export const mockStockProducts = [
@@ -224,6 +314,72 @@ export const mockCommercialVisits = [
     quoteSent: false,
     createdAt: new Date(),
   },
+  {
+    id: "3",
+    clientName: "Maria Silva",
+    clientEmail: "maria.silva@gmail.com",
+    clientPhone: "+351 912 345 678",
+    scheduledDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000), // Tomorrow
+    status: "scheduled",
+    notes: "Mudança de casa - família com 2 crianças, cuidado com objetos frágeis",
+    quoteSent: true,
+    createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "4",
+    clientName: "João Santos",
+    clientEmail: "joao.santos@empresa.pt",
+    clientPhone: "+351 918 999 000",
+    scheduledDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000), // Yesterday
+    status: "completed",
+    notes: "Transporte de móveis antigos - serviço concluído com sucesso",
+    quoteSent: true,
+    createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "5",
+    clientName: "Restaurante O Bacalhau",
+    clientEmail: "geral@restaurantebacalhau.pt",
+    clientPhone: "+351 213 456 789",
+    scheduledDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 2 weeks from now
+    status: "scheduled",
+    notes: "Mudança de equipamentos de cozinha para nova localização",
+    quoteSent: false,
+    createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "6",
+    clientName: "Ana Costa",
+    clientEmail: "ana.costa@hotmail.com",
+    clientPhone: "+351 917 888 999",
+    scheduledDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
+    status: "cancelled",
+    notes: "Cliente cancelou devido a mudança de planos",
+    quoteSent: false,
+    createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "7",
+    clientName: "Clínica Dentária Sorriso",
+    clientEmail: "info@clinicasorriso.pt",
+    clientPhone: "+351 214 567 890",
+    scheduledDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000), // 5 days from now
+    status: "scheduled",
+    notes: "Transporte de equipamentos médicos - requer cuidados especiais",
+    quoteSent: true,
+    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "8",
+    clientName: "Pedro Oliveira",
+    clientEmail: "pedro.oliveira@outlook.com",
+    clientPhone: "+351 919 111 222",
+    scheduledDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000), // 10 days from now
+    status: "scheduled",
+    notes: "Mudança de apartamento T2 para T3 - inclui piano",
+    quoteSent: false,
+    createdAt: new Date(),
+  },
 ];
 
 // Helper functions to initialize storage with mock data
@@ -267,4 +423,25 @@ export function initializeMockData(storage: any) {
   mockCommercialVisits.forEach(visit => {
     storage.commercialVisits.set(visit.id, visit);
   });
+}
+
+// Initialize storage boxes in localStorage
+export function initializeStorageBoxes() {
+  const existingBoxes = localStorage.getItem('mockStorageBoxes');
+  if (!existingBoxes) {
+    localStorage.setItem('mockStorageBoxes', JSON.stringify(mockStorageBoxes));
+  }
+}
+
+// Initialize stock products in localStorage
+export function initializeStockProducts() {
+  const existingProducts = localStorage.getItem('stock-products');
+  if (!existingProducts) {
+    localStorage.setItem('stock-products', JSON.stringify(mockStockProducts));
+  }
+  
+  const existingMovements = localStorage.getItem('stock-movements');
+  if (!existingMovements) {
+    localStorage.setItem('stock-movements', JSON.stringify(mockStockMovements));
+  }
 }

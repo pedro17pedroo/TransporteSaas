@@ -3,11 +3,14 @@ import AdminHeader from "@/components/AdminHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,134 +24,283 @@ import {
   Package2,
   MapPin,
   User,
-  Euro
+  DollarSign,
+  CheckCircle,
+  XCircle,
+  FileText,
+  List,
+  Search
 } from "lucide-react";
-import { insertServiceSchema } from "@shared/schema";
+import { insertServiceSchema, type Service, type Client, type Vehicle } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+// Funções utilitárias para formatação
+const formatCurrency = (value: number | string | null | undefined): string => {
+  if (!value || value === 0) return '-';
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+  if (isNaN(numValue)) return '-';
+  
+  return new Intl.NumberFormat('pt-AO', {
+    style: 'currency',
+    currency: 'AOA',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(numValue).replace('AOA', 'Kz');
+};
+
+const formatDateTime = (dateString: string | Date): string => {
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'Data inválida';
+    
+    return new Intl.DateTimeFormat('pt-AO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Africa/Luanda'
+    }).format(date);
+  } catch (error) {
+    return 'Data inválida';
+  }
+};
+
+const formatDate = (dateString: string | Date): string => {
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'Data inválida';
+    
+    return new Intl.DateTimeFormat('pt-AO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'Africa/Luanda'
+    }).format(date);
+  } catch (error) {
+    return 'Data inválida';
+  }
+};
+
+const formatTime = (dateString: string | Date): string => {
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'Hora inválida';
+    
+    return new Intl.DateTimeFormat('pt-AO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Africa/Luanda'
+    }).format(date);
+  } catch (error) {
+    return 'Hora inválida';
+  }
+};
+
 const serviceFormSchema = insertServiceSchema.extend({
   scheduledDate: z.string().min(1, "Data é obrigatória"),
-  price: z.string().optional(),
-});
+  price: z.string().optional().transform(val => val || ""),
+}).transform(data => ({
+  ...data,
+  description: data.description || "",
+}));
 
 export default function ServiceSchedule() {
+  const [activeTab, setActiveTab] = useState("calendar");
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedDate, setSelectedDate] = useState<number | null>(null);
+  const [isDayDetailsOpen, setIsDayDetailsOpen] = useState(false);
   const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("all");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const itemsPerPage = 10;
 
-  const { data: services = [], isLoading: servicesLoading } = useQuery({
-    queryKey: ["/api/services"],
-  });
-
-  const { data: clients = [], isLoading: clientsLoading } = useQuery({
-    queryKey: ["/api/clients"],
-  });
-
-  const { data: vehicles = [], isLoading: vehiclesLoading } = useQuery({
-    queryKey: ["/api/vehicles"],
-  });
-
-  const addServiceMutation = useMutation({
-    mutationFn: async (data: z.infer<typeof serviceFormSchema>) => {
-      const response = await apiRequest("POST", "/api/services", {
-        ...data,
-        scheduledDate: new Date(data.scheduledDate),
-        price: data.price ? parseFloat(data.price) : undefined,
-      });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/services"] });
-      setIsAddServiceOpen(false);
-      toast({ title: "Serviço agendado com sucesso" });
-    },
-    onError: () => {
-      toast({ title: "Erro ao agendar serviço", variant: "destructive" });
-    },
-  });
-
-  const updateServiceStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const response = await apiRequest("PUT", `/api/services/${id}`, { status });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/services"] });
-      toast({ title: "Status atualizado com sucesso" });
-    },
-    onError: () => {
-      toast({ title: "Erro ao atualizar status", variant: "destructive" });
-    },
-  });
+  const monthNames = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+  ];
 
   const form = useForm<z.infer<typeof serviceFormSchema>>({
     resolver: zodResolver(serviceFormSchema),
     defaultValues: {
       clientId: "",
       vehicleId: "",
-      type: "moving",
-      status: "scheduled",
-      scheduledDate: "",
+      type: "",
       description: "",
+      scheduledDate: "",
+      status: "scheduled",
       price: "",
     },
   });
 
+  // Fetch services
+  const { data: services = [], isLoading } = useQuery<Service[]>({
+    queryKey: ["/api/services"],
+  });
+
+  // Fetch clients
+  const { data: clients = [] } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  // Fetch vehicles
+  const { data: vehicles = [] } = useQuery<Vehicle[]>({
+    queryKey: ["/api/vehicles"],
+  });
+
+  // Create service mutation
+  const createService = useMutation({
+    mutationFn: async (data: z.infer<typeof serviceFormSchema>) => {
+      const serviceData = {
+        ...data,
+        scheduledDate: new Date(data.scheduledDate).toISOString(),
+        price: data.price ? parseFloat(data.price) : null,
+      };
+      const response = await apiRequest("POST", "/api/services", serviceData);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/services"] });
+      form.reset();
+      setIsAddServiceOpen(false);
+      toast({
+        title: "Sucesso",
+        description: "Serviço agendado com sucesso!",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro",
+        description: "Erro ao agendar serviço. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update service status mutation
+  const updateServiceStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const response = await apiRequest("PATCH", `/api/services/${id}`, { status });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/services"] });
+      toast({
+        title: "Sucesso",
+        description: "Status do serviço atualizado!",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro",
+        description: "Erro ao atualizar status. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: z.infer<typeof serviceFormSchema>) => {
-    addServiceMutation.mutate(data);
+    createService.mutate(data);
   };
 
-  const getServicesForDate = (date: string) => {
-    return services.filter((service: any) => {
-      const serviceDate = new Date(service.scheduledDate).toISOString().split('T')[0];
-      return serviceDate === date;
+  const generateCalendar = () => {
+    const firstDay = new Date(selectedYear, selectedMonth, 1).getDay();
+    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const calendar = [];
+
+    // Add empty cells for days before the first day of the month
+    for (let i = 0; i < firstDay; i++) {
+      calendar.push(null);
+    }
+
+    // Add days of the month
+    for (let day = 1; day <= daysInMonth; day++) {
+      calendar.push(day);
+    }
+
+    return calendar;
+  };
+
+  const getServicesForDay = (day: number) => {
+    return services.filter(service => {
+      const serviceDate = new Date(service.scheduledDate);
+      return (
+        serviceDate.getDate() === day &&
+        serviceDate.getMonth() === selectedMonth &&
+        serviceDate.getFullYear() === selectedYear
+      );
     });
+  };
+
+  const handleDayClick = (day: number) => {
+    setSelectedDate(day);
+    setIsDayDetailsOpen(true);
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "scheduled": return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300";
-      case "in_progress": return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300";
-      case "completed": return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300";
-      case "cancelled": return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300";
-      default: return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300";
+      case "scheduled":
+        return "bg-blue-100 text-blue-800 border-blue-200";
+      case "completed":
+        return "bg-green-100 text-green-800 border-green-200";
+      case "cancelled":
+        return "bg-red-100 text-red-800 border-red-200";
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200";
     }
   };
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case "scheduled": return "Agendado";
-      case "in_progress": return "Em Andamento";
-      case "completed": return "Concluído";
-      case "cancelled": return "Cancelado";
-      default: return status;
+      case "scheduled":
+        return "Agendado";
+      case "completed":
+        return "Concluído";
+      case "cancelled":
+        return "Cancelado";
+      default:
+        return status;
     }
   };
 
-  const getTypeLabel = (type: string) => {
-    switch (type) {
-      case "moving": return "Mudança";
-      case "transport": return "Transporte";
-      default: return type;
+  // Filtrar serviços para a lista
+  const getFilteredServices = () => {
+    if (!services || !Array.isArray(services)) {
+      return [];
     }
+    
+    return services.filter(service => {
+      if (!service) return false;
+      
+      const matchesSearch = (service.type?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                           (service.description?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                           (service.clientId?.toString() || '').includes(searchTerm);
+      const matchesStatus = statusFilter === "all" || service.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
   };
 
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case "moving": return Package2;
-      case "transport": return Truck;
-      default: return Package2;
-    }
+  // Paginar serviços
+  const getPaginatedServices = () => {
+    const filtered = getFilteredServices();
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filtered.slice(startIndex, endIndex);
   };
 
-  const selectedDateServices = getServicesForDate(selectedDate);
+  // Calcular total de páginas
+  const getTotalPages = () => {
+    return Math.ceil(getFilteredServices().length / itemsPerPage);
+  };
 
   return (
     <div className="min-h-screen bg-background">
       <AdminSidebar />
-      
       <main className="ml-64">
         <AdminHeader />
         
@@ -156,361 +308,668 @@ export default function ServiceSchedule() {
           {/* Header */}
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-foreground">Agenda de Serviços</h2>
-            <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-service">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Novo Serviço
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Agendar Novo Serviço</DialogTitle>
-                </DialogHeader>
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    <FormField
-                      control={form.control}
-                      name="clientId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Cliente</FormLabel>
-                          <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger data-testid="select-client">
-                                <SelectValue placeholder="Selecione um cliente" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {clients.map((client: any) => (
-                                  <SelectItem key={client.id} value={client.id}>
-                                    {client.name}
+            <div className="flex gap-2">
+              <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-service">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Agendar Serviço
+                  </Button>
+                </DialogTrigger>
+                <DialogContent 
+                  className="max-w-lg" 
+                  onInteractOutside={(e) => e.preventDefault()}
+                  onEscapeKeyDown={(e) => e.preventDefault()}
+                >
+                  <DialogHeader className="space-y-3 pb-6">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+                        <Calendar className="w-5 h-5 text-primary" />
+                      </div>
+                      <div>
+                        <DialogTitle className="text-xl font-semibold">Agendar Novo Serviço</DialogTitle>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Preencha os dados para agendar um serviço
+                        </p>
+                      </div>
+                    </div>
+                  </DialogHeader>
+                  
+                  <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                      {/* Informações Básicas */}
+                      <div className="space-y-4">
+                        <div className="flex items-center space-x-2 mb-3">
+                          <User className="w-4 h-4 text-primary" />
+                          <h3 className="text-sm font-medium text-foreground">Informações Básicas</h3>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="clientId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-sm font-medium">Cliente *</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                                  <FormControl>
+                                    <SelectTrigger className="h-10">
+                                      <SelectValue placeholder="Selecione um cliente" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {clients.filter(client => client.id).map((client) => (
+                                      <SelectItem key={client.id} value={client.id!}>
+                                        {client.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="vehicleId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-sm font-medium">Veículo *</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                                  <FormControl>
+                                    <SelectTrigger className="h-10">
+                                      <SelectValue placeholder="Selecione um veículo" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {vehicles.filter(vehicle => vehicle.id).map((vehicle) => (
+                                      <SelectItem key={vehicle.id} value={vehicle.id!}>
+                                        {vehicle.licensePlate} - {vehicle.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <FormField
+                          control={form.control}
+                          name="type"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-sm font-medium">Tipo de Serviço *</FormLabel>
+                              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="h-10">
+                                    <SelectValue placeholder="Selecione o tipo" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="maintenance">
+                                    <div className="flex items-center space-x-2">
+                                      <Package2 className="w-4 h-4" />
+                                      <span>Manutenção</span>
+                                    </div>
                                   </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="type"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Tipo de Serviço</FormLabel>
-                          <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger data-testid="select-service-type">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="moving">Mudança</SelectItem>
-                                <SelectItem value="transport">Transporte</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="vehicleId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Veículo</FormLabel>
-                          <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger data-testid="select-vehicle">
-                                <SelectValue placeholder="Selecione um veículo" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {vehicles.map((vehicle: any) => (
-                                  <SelectItem key={vehicle.id} value={vehicle.id}>
-                                    {vehicle.name} - {vehicle.licensePlate}
+                                  <SelectItem value="repair">
+                                    <div className="flex items-center space-x-2">
+                                      <Truck className="w-4 h-4" />
+                                      <span>Reparo</span>
+                                    </div>
                                   </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="scheduledDate"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Data e Hora</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="datetime-local" 
-                              {...field} 
-                              data-testid="input-service-date"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="price"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Preço (€)</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              step="0.01"
-                              placeholder="0.00"
-                              {...field} 
-                              data-testid="input-service-price"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="description"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Descrição</FormLabel>
-                          <FormControl>
-                            <Textarea {...field} data-testid="textarea-service-description" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button 
-                      type="submit" 
-                      className="w-full" 
-                      disabled={addServiceMutation.isPending}
-                      data-testid="button-submit-service"
-                    >
-                      {addServiceMutation.isPending ? "Agendando..." : "Agendar Serviço"}
-                    </Button>
-                  </form>
-                </Form>
-              </DialogContent>
-            </Dialog>
+                                  <SelectItem value="inspection">
+                                    <div className="flex items-center space-x-2">
+                                      <Search className="w-4 h-4" />
+                                      <span>Inspeção</span>
+                                    </div>
+                                  </SelectItem>
+                                  <SelectItem value="cleaning">
+                                    <div className="flex items-center space-x-2">
+                                      <CheckCircle className="w-4 h-4" />
+                                      <span>Limpeza</span>
+                                    </div>
+                                  </SelectItem>
+                                  <SelectItem value="fuel">
+                                    <div className="flex items-center space-x-2">
+                                      <MapPin className="w-4 h-4" />
+                                      <span>Abastecimento</span>
+                                    </div>
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      {/* Detalhes do Serviço */}
+                      <div className="space-y-4">
+                        <div className="flex items-center space-x-2 mb-3">
+                          <Clock className="w-4 h-4 text-primary" />
+                          <h3 className="text-sm font-medium text-foreground">Detalhes do Serviço</h3>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="scheduledDate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-sm font-medium">Data e Hora *</FormLabel>
+                                <FormControl>
+                                  <div className="relative">
+                                    <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                      type="datetime-local"
+                                      className="pl-10"
+                                      {...field}
+                                    />
+                                  </div>
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="price"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-sm font-medium">Preço (Kz)</FormLabel>
+                                <FormControl>
+                                  <div className="relative">
+                                    <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                      type="number"
+                                      step="0.01"
+                                      placeholder="0.00"
+                                      className="pl-10"
+                                      {...field}
+                                    />
+                                  </div>
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <FormField
+                          control={form.control}
+                          name="description"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-sm font-medium">Descrição</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                                  <Textarea
+                                    placeholder="Descreva o serviço, peças necessárias, observações..."
+                                    className="pl-10 min-h-[80px] resize-none"
+                                    {...field}
+                                  />
+                                </div>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                      
+                      {/* Botões de Ação */}
+                      <div className="flex gap-3 pt-4 border-t border-border">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setIsAddServiceOpen(false)}
+                          className="flex-1"
+                          disabled={createService.isPending}
+                        >
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={createService.isPending}
+                          className="flex-1"
+                        >
+                          {createService.isPending ? (
+                            <>
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                              Agendando...
+                            </>
+                          ) : (
+                            <>
+                              <Calendar className="w-4 h-4 mr-2" />
+                              Agendar Serviço
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </form>
+                  </Form>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
 
-          <div className="grid lg:grid-cols-4 gap-6">
-            {/* Date Selector and Service List */}
-            <div className="lg:col-span-3 space-y-6">
-              {/* Date Selector */}
-              <Card data-testid="card-date-selector">
-                <CardHeader>
-                  <CardTitle className="text-lg">Selecionar Data</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Input
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="max-w-xs"
-                    data-testid="input-date-selector"
-                  />
-                </CardContent>
-              </Card>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="calendar" data-testid="tab-calendar">
+                <Calendar className="w-4 h-4 mr-2" />
+                Calendário
+              </TabsTrigger>
+              <TabsTrigger value="list" data-testid="tab-list">
+                <List className="w-4 h-4 mr-2" />
+                Lista de Serviços
+              </TabsTrigger>
+            </TabsList>
 
-              {/* Services for Selected Date */}
-              <Card data-testid="card-daily-services">
-                <CardHeader>
-                  <CardTitle className="text-lg">
-                    Serviços para {new Date(selectedDate + 'T00:00:00').toLocaleDateString("pt-BR")}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {servicesLoading ? (
-                    <div className="text-center py-8">
-                      <p className="text-muted-foreground">Carregando serviços...</p>
-                    </div>
-                  ) : selectedDateServices.length === 0 ? (
-                    <div className="text-center py-8">
-                      <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                      <p className="text-muted-foreground">Nenhum serviço agendado para esta data</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {selectedDateServices.map((service: any) => {
-                        const client = clients.find((c: any) => c.id === service.clientId);
-                        const vehicle = vehicles.find((v: any) => v.id === service.vehicleId);
-                        const TypeIcon = getTypeIcon(service.type);
-                        
-                        return (
-                          <div
-                            key={service.id}
-                            className="p-4 border border-border rounded-lg space-y-3"
-                            data-testid={`service-${service.id}`}
-                          >
-                            <div className="flex justify-between items-start">
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <TypeIcon className="w-5 h-5 text-primary" />
-                                  <h4 className="font-medium text-card-foreground">
-                                    {getTypeLabel(service.type)}
-                                  </h4>
+            <TabsContent value="calendar" className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                {/* Próximos Serviços */}
+                <div className="lg:col-span-1">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Próximos Serviços</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {isLoading ? (
+                        <div className="text-center py-4">
+                          <p className="text-muted-foreground">Carregando...</p>
+                        </div>
+                      ) : services.length === 0 ? (
+                        <div className="text-center py-8">
+                          <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                          <p className="text-muted-foreground">Nenhum serviço agendado</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {services
+                            .filter(service => service.status === "scheduled")
+                            .slice(0, 5)
+                            .map((service) => (
+                              <div
+                                key={service.id}
+                                className="p-3 border border-border rounded-lg bg-card"
+                                data-testid={`service-${service.id}`}
+                              >
+                                <div className="flex justify-between items-start mb-2">
+                                  <h4 className="font-medium text-sm text-card-foreground">{service.type}</h4>
                                   <Badge className={getStatusColor(service.status)}>
                                     {getStatusLabel(service.status)}
                                   </Badge>
                                 </div>
-                                
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground">
-                                  <p className="flex items-center">
-                                    <User className="w-4 h-4 mr-2" />
-                                    {client?.name || "Cliente não encontrado"}
-                                  </p>
-                                  <p className="flex items-center">
-                                    <Clock className="w-4 h-4 mr-2" />
-                                    {new Date(service.scheduledDate).toLocaleTimeString("pt-BR", {
-                                      hour: "2-digit",
-                                      minute: "2-digit"
-                                    })}
-                                  </p>
-                                  {vehicle && (
-                                    <p className="flex items-center">
-                                      <Truck className="w-4 h-4 mr-2" />
-                                      {vehicle.name}
-                                    </p>
-                                  )}
-                                  {service.price && (
-                                    <p className="flex items-center">
-                                      <Euro className="w-4 h-4 mr-2" />
-                                      €{parseFloat(service.price).toFixed(2)}
-                                    </p>
-                                  )}
-                                </div>
-                                
-                                {service.description && (
-                                  <p className="text-sm text-muted-foreground mt-2">
-                                    {service.description}
-                                  </p>
+                                <p className="text-xs text-muted-foreground flex items-center">
+                                  <Clock className="w-3 h-3 mr-1" />
+                                  {new Date(service.scheduledDate).toLocaleString("pt-BR")}
+                                </p>
+                                {service.status === "scheduled" && (
+                                  <div className="flex gap-1 mt-2">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1"
+                                      onClick={() => updateServiceStatus.mutate({ id: service.id, status: "completed" })}
+                                      data-testid={`button-complete-${service.id}`}
+                                    >
+                                      <CheckCircle className="w-4 h-4 mr-1" />
+                                      Concluir
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1"
+                                      onClick={() => updateServiceStatus.mutate({ id: service.id, status: "cancelled" })}
+                                      data-testid={`button-cancel-${service.id}`}
+                                    >
+                                      <XCircle className="w-4 h-4 mr-1" />
+                                      Cancelar
+                                    </Button>
+                                  </div>
                                 )}
                               </div>
-                            </div>
-                            
-                            {service.status === "scheduled" && (
-                              <div className="flex gap-2 pt-2 border-t border-border">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => updateServiceStatus.mutate({ id: service.id, status: "in_progress" })}
-                                  data-testid={`button-start-${service.id}`}
-                                >
-                                  Iniciar
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => updateServiceStatus.mutate({ id: service.id, status: "completed" })}
-                                  data-testid={`button-complete-${service.id}`}
-                                >
-                                  Concluir
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => updateServiceStatus.mutate({ id: service.id, status: "cancelled" })}
-                                  data-testid={`button-cancel-${service.id}`}
-                                >
-                                  Cancelar
-                                </Button>
-                              </div>
-                            )}
-                            
-                            {service.status === "in_progress" && (
-                              <div className="flex gap-2 pt-2 border-t border-border">
-                                <Button
-                                  size="sm"
-                                  onClick={() => updateServiceStatus.mutate({ id: service.id, status: "completed" })}
-                                  data-testid={`button-finish-${service.id}`}
-                                >
-                                  Finalizar
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+                            ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
 
-            {/* Upcoming Services Summary */}
-            <div>
-              <Card data-testid="card-upcoming-summary">
-                <CardHeader>
-                  <CardTitle className="text-lg">Próximos Serviços</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {servicesLoading ? (
-                    <div className="text-center py-4">
-                      <p className="text-muted-foreground">Carregando...</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {services
-                        .filter((service: any) => 
-                          new Date(service.scheduledDate) >= new Date() && 
-                          service.status === "scheduled"
-                        )
-                        .slice(0, 5)
-                        .map((service: any) => {
-                          const client = clients.find((c: any) => c.id === service.clientId);
-                          const TypeIcon = getTypeIcon(service.type);
+                {/* Calendar Section */}
+                <div className="lg:col-span-3">
+                  <Card data-testid="card-calendar">
+                    <CardHeader>
+                      <div className="flex justify-between items-center">
+                        <CardTitle className="text-xl">
+                          {monthNames[selectedMonth]} {selectedYear}
+                        </CardTitle>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (selectedMonth === 0) {
+                                setSelectedMonth(11);
+                                setSelectedYear(selectedYear - 1);
+                              } else {
+                                setSelectedMonth(selectedMonth - 1);
+                              }
+                            }}
+                            data-testid="button-prev-month"
+                          >
+                            ←
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (selectedMonth === 11) {
+                                setSelectedMonth(0);
+                                setSelectedYear(selectedYear + 1);
+                              } else {
+                                setSelectedMonth(selectedMonth + 1);
+                              }
+                            }}
+                            data-testid="button-next-month"
+                          >
+                            →
+                          </Button>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-7 gap-1 mb-4">
+                        {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((day) => (
+                          <div key={day} className="p-2 text-center text-sm font-medium text-muted-foreground">
+                            {day}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-7 gap-1">
+                        {generateCalendar().map((day, index) => {
+                          const dayServices = day ? getServicesForDay(day) : [];
+                          const hasServices = dayServices.length > 0;
                           
                           return (
                             <div
-                              key={service.id}
-                              className="p-3 bg-muted/50 rounded-lg"
-                              data-testid={`upcoming-${service.id}`}
+                              key={index}
+                              className={`min-h-[80px] p-2 border border-border rounded-lg transition-colors ${
+                                day ? "bg-card hover:bg-muted/50 cursor-pointer" : ""
+                              } ${
+                                hasServices ? "ring-2 ring-primary/30 bg-primary/5" : ""
+                              }`}
+                              onClick={() => day && handleDayClick(day)}
+                              data-testid={day ? `calendar-day-${day}` : `calendar-empty-${index}`}
                             >
-                              <div className="flex items-center gap-2 mb-1">
-                                <TypeIcon className="w-4 h-4 text-primary" />
-                                <span className="font-medium text-sm">
-                                  {getTypeLabel(service.type)}
-                                </span>
-                              </div>
-                              <p className="text-sm text-muted-foreground">
-                                {client?.name}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {new Date(service.scheduledDate).toLocaleDateString("pt-BR")} às{" "}
-                                {new Date(service.scheduledDate).toLocaleTimeString("pt-BR", {
-                                  hour: "2-digit",
-                                  minute: "2-digit"
-                                })}
-                              </p>
+                              {day && (
+                                <>
+                                  <div className="font-medium text-sm text-card-foreground mb-1 flex items-center justify-between">
+                                    <span>{day}</span>
+                                    {hasServices && (
+                                      <div className="w-2 h-2 bg-primary rounded-full"></div>
+                                    )}
+                                  </div>
+                                  <div className="space-y-1">
+                                    {dayServices.slice(0, 2).map((service: Service) => (
+                                      <div
+                                        key={service.id}
+                                        className="text-xs p-1 bg-primary/10 text-primary rounded truncate"
+                                      >
+                                        {service.type}
+                                      </div>
+                                    ))}
+                                    {dayServices.length > 2 && (
+                                      <div className="text-xs text-muted-foreground">
+                                        +{dayServices.length - 2} mais
+                                      </div>
+                                    )}
+                                  </div>
+                                </>
+                              )}
                             </div>
                           );
                         })}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="list" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex justify-between items-center">
+                    <CardTitle>Lista de Serviços</CardTitle>
+                    <div className="flex gap-4 items-center">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          placeholder="Pesquisar serviços..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-10 w-64"
+                          data-testid="input-search-services"
+                        />
+                      </div>
+                      <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <SelectTrigger className="w-40">
+                          <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todos</SelectItem>
+                          <SelectItem value="scheduled">Agendado</SelectItem>
+                          <SelectItem value="completed">Concluído</SelectItem>
+                          <SelectItem value="cancelled">Cancelado</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {isLoading ? (
+                    <div className="text-center py-8">
+                      <p className="text-muted-foreground">Carregando...</p>
+                    </div>
+                  ) : getFilteredServices().length === 0 ? (
+                    <div className="text-center py-8">
+                      <List className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                      <p className="text-muted-foreground">Nenhum serviço encontrado</p>
+                    </div>
+                  ) : (
+                    <>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Cliente</TableHead>
+                            <TableHead>Veículo</TableHead>
+                            <TableHead>Data</TableHead>
+                            <TableHead>Preço</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Ações</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {getPaginatedServices().map((service) => {
+                            const client = clients.find(c => c.id === service.clientId);
+                            const vehicle = vehicles.find(v => v.id === service.vehicleId);
+                            return (
+                              <TableRow key={service.id}>
+                                <TableCell className="font-medium">{service.type}</TableCell>
+                                <TableCell>{client?.name || service.clientId}</TableCell>
+                                <TableCell>
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{vehicle?.name || 'Veículo não encontrado'}</span>
+                                    <span className="text-xs text-muted-foreground">{vehicle?.licensePlate || service.vehicleId}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <span className="font-medium">{formatTime(service.scheduledDate)}</span>
+                                </TableCell>
+                                <TableCell className="font-medium text-green-600">
+                                  {formatCurrency(service.price)}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge className={getStatusColor(service.status)}>
+                                    {getStatusLabel(service.status)}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {service.status === "scheduled" && (
+                                    <div className="flex gap-2">
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => updateServiceStatus.mutate({ id: service.id, status: "completed" })}
+                                      >
+                                        <CheckCircle className="w-4 h-4" />
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => updateServiceStatus.mutate({ id: service.id, status: "cancelled" })}
+                                      >
+                                        <XCircle className="w-4 h-4" />
+                                      </Button>
+                                    </div>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
                       
-                      {services.filter((s: any) => 
-                        new Date(s.scheduledDate) >= new Date() && 
-                        s.status === "scheduled"
-                      ).length === 0 && (
-                        <div className="text-center py-8">
-                          <Calendar className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                      {/* Paginação */}
+                      {getTotalPages() > 1 && (
+                        <div className="flex justify-between items-center mt-4">
                           <p className="text-sm text-muted-foreground">
-                            Nenhum serviço agendado
+                            Mostrando {((currentPage - 1) * itemsPerPage) + 1} a {Math.min(currentPage * itemsPerPage, getFilteredServices().length)} de {getFilteredServices().length} serviços
                           </p>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCurrentPage(currentPage - 1)}
+                              disabled={currentPage === 1}
+                            >
+                              Anterior
+                            </Button>
+                            <span className="flex items-center px-3 text-sm">
+                              {currentPage} de {getTotalPages()}
+                            </span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCurrentPage(currentPage + 1)}
+                              disabled={currentPage === getTotalPages()}
+                            >
+                              Próximo
+                            </Button>
+                          </div>
                         </div>
                       )}
-                    </div>
+                    </>
                   )}
                 </CardContent>
               </Card>
-            </div>
-          </div>
+            </TabsContent>
+          </Tabs>
+
+          {/* Dialog para detalhes do dia */}
+          <Dialog open={isDayDetailsOpen} onOpenChange={setIsDayDetailsOpen}>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>
+                  Serviços do dia {selectedDate} de {monthNames[selectedMonth]} {selectedYear}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 max-h-96 overflow-y-auto">
+                {selectedDate && getServicesForDay(selectedDate).length === 0 ? (
+                  <div className="text-center py-8">
+                    <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">Nenhum serviço agendado para este dia</p>
+                  </div>
+                ) : (
+                  selectedDate && getServicesForDay(selectedDate).map((service) => (
+                    <div
+                      key={service.id}
+                      className="p-4 border border-border rounded-lg space-y-3 bg-card"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <h4 className="font-medium text-card-foreground flex items-center">
+                            <Truck className="w-4 h-4 mr-2" />
+                            {service.type}
+                          </h4>
+                          <p className="text-sm text-muted-foreground flex items-center mt-1">
+                            <Clock className="w-4 h-4 mr-2" />
+                            {formatDateTime(service.scheduledDate)}
+                          </p>
+                          <p className="text-sm text-muted-foreground flex items-center mt-1">
+                            <User className="w-4 h-4 mr-2" />
+                            Cliente: {service.clientId}
+                          </p>
+                          <p className="text-sm text-muted-foreground flex items-center mt-1">
+                            <DollarSign className="w-4 h-4 mr-2" />
+                            {formatCurrency(service.price)}
+                          </p>
+                        </div>
+                        <Badge className={getStatusColor(service.status)}>
+                          {getStatusLabel(service.status)}
+                        </Badge>
+                      </div>
+                      
+                      {service.description && (
+                        <div className="pt-2 border-t border-border">
+                          <p className="text-sm text-muted-foreground flex items-start">
+                            <FileText className="w-4 h-4 mr-2 mt-0.5 flex-shrink-0" />
+                            {service.description}
+                          </p>
+                        </div>
+                      )}
+                      
+                      {service.status === "scheduled" && (
+                        <div className="flex gap-2 pt-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => {
+                              updateServiceStatus.mutate({ id: service.id, status: "completed" });
+                              setIsDayDetailsOpen(false);
+                            }}
+                          >
+                            <CheckCircle className="w-4 h-4 mr-1" />
+                            Concluir
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => {
+                              updateServiceStatus.mutate({ id: service.id, status: "cancelled" });
+                              setIsDayDetailsOpen(false);
+                            }}
+                          >
+                            <XCircle className="w-4 h-4 mr-1" />
+                            Cancelar
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </main>
     </div>

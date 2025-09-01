@@ -1,5 +1,6 @@
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTheme } from "@/components/ThemeProvider";
+import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,7 @@ const planDetails = {
 export default function CheckoutFlow() {
   const { t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { isAuthenticated } = useAuth();
   const [location] = useLocation();
   const [match, params] = useRoute("/checkout/:step");
   
@@ -378,9 +380,11 @@ export default function CheckoutFlow() {
                 {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
               </Button>
               
-              <Button variant="outline" data-testid="button-checkout-login">
-                {t("nav.login")}
-              </Button>
+              <Link href={isAuthenticated ? "/admin/dashboard" : "/login"}>
+                <Button variant="outline" data-testid="button-checkout-login">
+                  {isAuthenticated ? "Dashboard" : t("nav.login")}
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

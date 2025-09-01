@@ -2,33 +2,40 @@ import AdminSidebar from "@/components/AdminSidebar";
 import AdminHeader from "@/components/AdminHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import TrafficMap from "@/components/TrafficMap";
 
 export default function TrafficPanel() {
-  // Mock vehicle data
+  // Mock vehicle data com coordenadas de Luanda, Angola
   const vehicles = [
     {
       id: 1,
       name: "Carrinha 001",
       driver: "João Silva",
-      status: "in_progress",
+      status: "in_progress" as const,
       statusLabel: "Em Andamento",
-      color: "green"
+      color: "green",
+      lat: -8.8200,
+      lng: 13.2350
     },
     {
       id: 2,
       name: "Carrinha 002", 
       driver: "Maria Costa",
-      status: "completed",
+      status: "completed" as const,
       statusLabel: "Concluído",
-      color: "blue"
+      color: "blue",
+      lat: -8.8500,
+      lng: 13.2900
     },
     {
       id: 3,
       name: "Carrinha 003",
       driver: "Pedro Santos", 
-      status: "delayed",
+      status: "delayed" as const,
       statusLabel: "Atrasado",
-      color: "yellow"
+      color: "yellow",
+      lat: -8.8100,
+      lng: 13.2700
     }
   ];
 
@@ -51,19 +58,10 @@ export default function TrafficPanel() {
             <div className="lg:col-span-2">
               <Card className="h-96 lg:h-full relative overflow-hidden" data-testid="card-traffic-map">
                 <CardContent className="p-0 h-full">
-                  <div className="absolute inset-0 bg-muted/20 flex items-center justify-center">
-                    <img 
-                      src="https://images.unsplash.com/photo-1524661135-423995f22d0b?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1200&h=800" 
-                      alt="Mapa de rastreamento da frota" 
-                      className="w-full h-full object-cover"
-                      data-testid="img-fleet-map"
-                    />
-                    
-                    {/* Mock map markers */}
-                    <div className="absolute top-1/4 left-1/3 w-3 h-3 bg-green-500 rounded-full animate-pulse" data-testid="marker-vehicle-1"></div>
-                    <div className="absolute top-1/2 left-1/2 w-3 h-3 bg-blue-500 rounded-full animate-pulse" data-testid="marker-vehicle-2"></div>
-                    <div className="absolute top-3/4 right-1/3 w-3 h-3 bg-yellow-500 rounded-full animate-pulse" data-testid="marker-vehicle-3"></div>
-                  </div>
+                  <TrafficMap 
+                    vehicles={vehicles} 
+                    className="w-full h-full"
+                  />
                 </CardContent>
               </Card>
             </div>

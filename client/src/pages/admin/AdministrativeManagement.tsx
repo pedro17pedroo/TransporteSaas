@@ -32,7 +32,10 @@ import {
 import { 
   insertClientSchema, 
   insertEmployeeSchema, 
-  insertVehicleSchema 
+  insertVehicleSchema,
+  type Client,
+  type Employee,
+  type Vehicle
 } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -56,15 +59,15 @@ export default function AdministrativeManagement() {
   const queryClient = useQueryClient();
 
   // Queries
-  const { data: clients = [], isLoading: clientsLoading } = useQuery({
+  const { data: clients = [], isLoading: clientsLoading } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
   });
 
-  const { data: employees = [], isLoading: employeesLoading } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
 
-  const { data: vehicles = [], isLoading: vehiclesLoading } = useQuery({
+  const { data: vehicles = [], isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
     queryKey: ["/api/vehicles"],
   });
 
@@ -166,25 +169,29 @@ export default function AdministrativeManagement() {
   const getFilteredData = () => {
     switch (activeTab) {
       case "clients":
-        return clients.filter((item: any) =>
-          item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.email.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+        return clients.filter((item: any) => {
+          if (!item) return false;
+          return (item.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                 (item.email?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        });
       case "employees":
-        return employees.filter((item: any) =>
-          item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.role.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+        return employees.filter((item: any) => {
+          if (!item) return false;
+          return (item.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                 (item.role?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        });
       case "vehicles":
-        return vehicles.filter((item: any) =>
-          item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.licensePlate.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+        return vehicles.filter((item: any) => {
+          if (!item) return false;
+          return (item.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                 (item.licensePlate?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        });
       case "suppliers":
-        return suppliers.filter((item: any) =>
-          item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.category.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+        return suppliers.filter((item: any) => {
+          if (!item) return false;
+          return (item.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                 (item.category?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        });
       default:
         return [];
     }
@@ -239,7 +246,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Telefone</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-client-phone" />
+                      <Input {...field} value={field.value || ""} data-testid="input-client-phone" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -252,7 +259,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Endereço</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-client-address" />
+                      <Input {...field} value={field.value || ""} data-testid="input-client-address" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -307,7 +314,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Telefone</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-employee-phone" />
+                      <Input {...field} value={field.value || ""} data-testid="input-employee-phone" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -320,7 +327,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Função</FormLabel>
                     <FormControl>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
                         <SelectTrigger data-testid="select-employee-role">
                           <SelectValue placeholder="Selecione uma função" />
                         </SelectTrigger>
@@ -385,7 +392,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Motorista</FormLabel>
                     <FormControl>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
                         <SelectTrigger data-testid="select-vehicle-driver">
                           <SelectValue placeholder="Selecione um motorista" />
                         </SelectTrigger>
@@ -452,7 +459,7 @@ export default function AdministrativeManagement() {
                   <FormItem>
                     <FormLabel>Telefone</FormLabel>
                     <FormControl>
-                      <Input {...field} data-testid="input-supplier-phone" />
+                      <Input {...field} value={field.value || ""} data-testid="input-supplier-phone" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

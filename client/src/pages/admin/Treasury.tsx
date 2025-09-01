@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -38,6 +39,7 @@ const transactionFormSchema = z.object({
 });
 
 export default function Treasury() {
+  const [activeTab, setActiveTab] = useState("overview");
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<"all" | "income" | "expense">("all");
@@ -332,7 +334,16 @@ export default function Treasury() {
             </Dialog>
           </div>
           
-          {/* Financial Overview Cards */}
+          {/* Tabs Navigation */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="overview">Visão Geral</TabsTrigger>
+              <TabsTrigger value="income">Receitas</TabsTrigger>
+              <TabsTrigger value="expenses">Despesas</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="overview" className="space-y-6">
+              {/* Financial Overview Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <Card data-testid="card-total-income">
               <CardContent className="p-6">
@@ -423,7 +434,7 @@ export default function Treasury() {
                       data-testid="input-search-transactions"
                     />
                   </div>
-                  <Select value={filterType} onValueChange={setFilterType}>
+                  <Select value={filterType} onValueChange={(value) => setFilterType(value as "all" | "income" | "expense")}>
                     <SelectTrigger className="w-32" data-testid="select-filter-type">
                       <SelectValue />
                     </SelectTrigger>
@@ -433,7 +444,7 @@ export default function Treasury() {
                       <SelectItem value="expense">Despesas</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as "all" | "pending" | "paid" | "overdue")}>
                     <SelectTrigger className="w-32" data-testid="select-filter-status">
                       <SelectValue />
                     </SelectTrigger>
@@ -542,6 +553,30 @@ export default function Treasury() {
               )}
             </CardContent>
           </Card>
+            </TabsContent>
+            
+            <TabsContent value="income" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Receitas</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">Gestão de receitas em desenvolvimento...</p>
+                </CardContent>
+              </Card>
+            </TabsContent>
+            
+            <TabsContent value="expenses" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Despesas</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">Gestão de despesas em desenvolvimento...</p>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       </main>
     </div>

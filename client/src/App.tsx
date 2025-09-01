@@ -5,10 +5,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { AuthProvider } from "@/components/AuthProvider";
+import PrivateRoute from "@/components/PrivateRoute";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/LandingPage";
 import PlansPage from "@/pages/PlansPage";
 import CheckoutFlow from "@/pages/CheckoutFlow";
+import LoginPage from "@/pages/LoginPage";
 import Dashboard from "@/pages/admin/Dashboard";
 import TrafficPanel from "@/pages/admin/TrafficPanel";
 import StockManagement from "@/pages/admin/StockManagement";
@@ -26,18 +29,59 @@ function Router() {
       <Route path="/" component={LandingPage} />
       <Route path="/plans" component={PlansPage} />
       <Route path="/checkout/:step?" component={CheckoutFlow} />
+      <Route path="/login" component={LoginPage} />
       
-      {/* Admin Routes */}
-      <Route path="/admin" component={Dashboard} />
-      <Route path="/admin/dashboard" component={Dashboard} />
-      <Route path="/admin/traffic" component={TrafficPanel} />
-      <Route path="/admin/stock" component={StockManagement} />
-      <Route path="/admin/commercial" component={CommercialSchedule} />
-      <Route path="/admin/services" component={ServiceSchedule} />
-      <Route path="/admin/storage" component={StorageManagement} />
-      <Route path="/admin/administrative" component={AdministrativeManagement} />
-      <Route path="/admin/treasury" component={Treasury} />
-      <Route path="/admin/settings" component={Settings} />
+      {/* Protected Admin Routes */}
+      <Route path="/admin" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <Dashboard />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/dashboard" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <Dashboard />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/traffic" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <TrafficPanel />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/stock" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <StockManagement />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/commercial" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <CommercialSchedule />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/services" component={() => (
+        <PrivateRoute requiredRole="collaborator">
+          <ServiceSchedule />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/storage" component={() => (
+        <PrivateRoute requiredRole="admin">
+          <StorageManagement />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/administrative" component={() => (
+        <PrivateRoute requiredRole="admin">
+          <AdministrativeManagement />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/treasury" component={() => (
+        <PrivateRoute requiredRole="admin">
+          <Treasury />
+        </PrivateRoute>
+      )} />
+      <Route path="/admin/settings" component={() => (
+        <PrivateRoute requiredRole="admin">
+          <Settings />
+        </PrivateRoute>
+      )} />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
@@ -50,10 +94,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
+          <AuthProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>
